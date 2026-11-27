@@ -29,7 +29,10 @@ const HEADERS = [
   'Date applied', 'Full name', 'Email', 'Phone', 'Institution', 'Highest qualification',
   'Programme of study', 'Year graduated', 'Current status', 'Track', 'Why they want to join',
   'CV', 'Transcript', 'Score (1–5)', 'Decision', 'Reviewer notes', 'Applicant folder', 'Source ID',
+  // Added later — appended at the end so existing sheets keep their layout.
+  'Gender', 'Town / region',
 ];
+const SOURCE_ID_COL = HEADERS.indexOf('Source ID') + 1;
 const QUALIFICATIONS = ['Diploma', 'HND', "Bachelor's degree", "Master's degree", 'PhD', 'Other'];
 const DECISIONS = ['Not reviewed', 'Shortlist', 'Maybe', 'Reject'];
 
@@ -73,6 +76,7 @@ function importApplications() {
           cvUrl ? link_(cvUrl, 'Open CV') : '', transcriptUrl ? link_(transcriptUrl, 'Open transcript') : '',
           '', 'Not reviewed', info.parsed ? '' : 'Details could not be read automatically — check the email.',
           link_(applicantFolder.getUrl(), 'Folder'), id,
+          '', '', // Gender, Town / region: not in the email; fillGenderAndRegion adds them from Sanity
         ]);
         done.add(id);
         added++;
@@ -113,7 +117,7 @@ function syncFromSanity() {
   const query = `*[_type == "aiProRegistration" && role == "graduate" && !(_id in path("drafts.**"))
     && (defined(cv) || defined(transcript))] | order(submittedAt asc){
       _id, fullName, email, phone, organisation, qualification, programmeOfStudy, completionYear,
-      studyStatus, track, motivation, submittedAt, cvFileName, transcriptFileName,
+      studyStatus, track, motivation, submittedAt, cvFileName, transcriptFileName, gender, location,
       "cvUrl": cv.asset->url, "transcriptUrl": transcript.asset->url }`;
   const url = `https://${SANITY_PROJECT_ID}.api.sanity.io/v2025-01-01/data/query/${SANITY_DATASET}?query=${encodeURIComponent(query)}`;
   const res = UrlFetchApp.fetch(url, { headers: { Authorization: `Bearer ${token}` }, muteHttpExceptions: true });
@@ -143,6 +147,7 @@ function syncFromSanity() {
       a.studyStatus || '', a.track || '', a.motivation || '',
       cvUrl ? link_(cvUrl, 'Open CV') : '', transcriptUrl ? link_(transcriptUrl, 'Open transcript') : '',
       '', 'Not reviewed', '', link_(applicantFolder.getUrl(), 'Folder'), sourceId,
+      a.gender || '', a.location || '',
     ]);
     done.add(sourceId);
     added++;
@@ -151,6 +156,51 @@ function syncFromSanity() {
   Logger.log(finished
     ? `All done. Added ${added} new application(s) from Sanity.`
     : `Not finished yet: added ${added} this run. Click Run again to continue.`);
+}
+
+// Run once (safe to run again): fills the Gender and Town / region columns
+// for everyone already in the sheet, matching rows to Sanity by email. Only
+// fills empty cells, so reviewers' columns and anything typed by hand stay.
+function fillGenderAndRegion() {
+  const token = PropertiesService.getScriptProperties().getProperty('SANITY_TOKEN');
+  if (!token) throw new Error('Add SANITY_TOKEN under Project Settings → Script properties first.');
+  const folder = getOrCreateFolder_(DriveApp.getRootFolder(), FOLDER_NAME);
+  const sheet = getOrCreateSheet_(folder);
+
+  const query = `*[_type == "aiProRegistration" && role == "graduate" && !(_id in path("drafts.**"))]
+    | order(submittedAt asc){ "email": lower(email), gender, location }`;
+  const url = `https://${SANITY_PROJECT_ID}.api.sanity.io/v2025-01-01/data/query/${SANITY_DATASET}?query=${encodeURIComponent(query)}`;
+  const res = UrlFetchApp.fetch(url, { headers: { Authorization: `Bearer ${token}` }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('Sanity said: ' + res.getContentText().slice(0, 300));
+  // Latest application per email wins; keep earlier values if a later one left a field blank.
+  const byEmail = {};
+  for (const a of JSON.parse(res.getContentText()).result || []) {
+    if (!a.email) continue;
+    const prev = byEmail[a.email] || {};
+    byEmail[a.email] = { gender: a.gender || prev.gender || '', location: a.location || prev.location || '' };
+  }
+
+  const last = sheet.getLastRow();
+  if (last < 2) { Logger.log('The sheet has no applications yet.'); return; }
+  const emailCol = HEADERS.indexOf('Email') + 1;
+  const genderCol = HEADERS.indexOf('Gender') + 1;
+  const regionCol = HEADERS.indexOf('Town / region') + 1;
+  const emails = sheet.getRange(2, emailCol, last - 1, 1).getValues();
+  const range = sheet.getRange(2, genderCol, last - 1, 2); // Gender and Town / region sit side by side
+  const values = range.getValues();
+
+  let filled = 0;
+  let notFound = 0;
+  emails.forEach(([email], i) => {
+    const found = byEmail[String(email || '').trim().toLowerCase()];
+    if (!found) { notFound++; return; }
+    let changed = false;
+    if (!values[i][0] && found.gender) { values[i][0] = found.gender; changed = true; }
+    if (!values[i][1] && found.location) { values[i][1] = found.location; changed = true; }
+    if (changed) filled++;
+  });
+  range.setValues(values);
+  Logger.log(`Done. Filled gender/region on ${filled} row(s). ${notFound} row(s) had no matching application in Sanity.`);
 }
 
 // Run once: checks Sanity for new applications every hour, automatically.
@@ -212,7 +262,21 @@ function getOrCreateFolder_(parent, name) {
 
 function getOrCreateSheet_(folder) {
   const files = folder.getFilesByName(SHEET_NAME);
-  if (files.hasNext()) return SpreadsheetApp.open(files.next()).getSheets()[0];
+  if (files.hasNext()) {
+    const existing = SpreadsheetApp.open(files.next()).getSheets()[0];
+    // Older sheets were made before Gender / Town / region existed: add any missing headers at the end.
+    const have = existing.getRange(1, 1, 1, Math.max(existing.getLastColumn(), 1)).getValues()[0].map(String);
+    HEADERS.forEach((h, i) => {
+      if (!have[i]) existing.getRange(1, i + 1).setValue(h).setFontWeight('bold').setBackground('#DBEAFE');
+    });
+    // The script writes by column position, so stop if someone moved or inserted columns.
+    const now = existing.getRange(1, 1, 1, HEADERS.length).getValues()[0].map(String);
+    const moved = HEADERS.filter((h, i) => now[i] !== h && !(h === 'Source ID' && now[i] === 'Email ID'));
+    if (moved.length) {
+      throw new Error(`Column layout changed (expected: ${moved.join(', ')}). Move added columns to the far right, after "Town / region", then run again.`);
+    }
+    return existing;
+  }
 
   const ss = SpreadsheetApp.create(SHEET_NAME);
   DriveApp.getFileById(ss.getId()).moveTo(folder);
@@ -221,7 +285,7 @@ function getOrCreateSheet_(folder) {
   sheet.appendRow(HEADERS);
   sheet.setFrozenRows(1);
   sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold').setBackground('#DBEAFE');
-  sheet.hideColumns(HEADERS.length); // Email ID: only used to skip repeats
+  sheet.hideColumns(SOURCE_ID_COL); // Source ID: only used to skip repeats
   const decision = HEADERS.indexOf('Decision') + 1;
   sheet.getRange(2, decision, 2000, 1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(DECISIONS, true).build()
@@ -237,6 +301,6 @@ function getOrCreateSheet_(folder) {
 function alreadyImported_(sheet) {
   const last = sheet.getLastRow();
   if (last < 2) return new Set();
-  const ids = sheet.getRange(2, HEADERS.length, last - 1, 1).getValues().map((r) => String(r[0]));
+  const ids = sheet.getRange(2, SOURCE_ID_COL, last - 1, 1).getValues().map((r) => String(r[0]));
   return new Set(ids);
 }
