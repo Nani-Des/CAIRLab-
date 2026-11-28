@@ -13,7 +13,6 @@ import RegistrationSummary from './sanity/components/RegistrationSummary';
 import { SendBroadcastAction } from './sanity/actions/SendBroadcastAction';
 import AddPartner from './sanity/components/AddPartner';
 import { AddNominee, AddRegisteredStaff } from './sanity/components/AddStaff';
-import NewsletterExport from './sanity/components/NewsletterExport';
 
 // Registrations filtered by status, newest first.
 const registrationList = (S: StructureBuilder, title: string, filter: string) =>
@@ -47,9 +46,6 @@ export default defineConfig({
             S.listItem()
               .title('Homepage Stats')
               .child(S.document().schemaType('homeStats').documentId('homeStats')),
-            S.listItem()
-              .title('Newsletter subscribers (download for Brevo)')
-              .child(S.component(NewsletterExport).title('Newsletter subscribers')),
             S.listItem()
               .title('AI for Professionals')
               .child(
