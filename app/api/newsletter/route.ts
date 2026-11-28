@@ -44,6 +44,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Failed to subscribe. Please try again later.' }, { status: 500 });
   }
 
+  // Also add them to the Brevo newsletter list (where newsletters are designed
+  // and sent), if configured: BREVO_API_KEY + BREVO_LIST_ID in .env.local.
+  // Best effort — the signup is already saved above.
+  const brevoKey = process.env.BREVO_API_KEY;
+  const brevoList = Number(process.env.BREVO_LIST_ID);
+  if (brevoKey && brevoList) {
+    try {
+      const res = await fetch('https://api.brevo.com/v3/contacts', {
+        method: 'POST',
+        headers: { 'api-key': brevoKey, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ email, listIds: [brevoList], updateEnabled: true }),
+      });
+      if (!res.ok && res.status !== 204) console.error('Newsletter signup: Brevo said', res.status, await res.text());
+    } catch (err) {
+      console.error('Newsletter signup: adding to Brevo failed:', err);
+    }
+  }
+
   // Best-effort notification email — a signup should still succeed even if
   // this fails (e.g. Resend not configured), so errors here are logged only.
   const apiKey = process.env.RESEND_API_KEY;
