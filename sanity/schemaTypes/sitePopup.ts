@@ -20,6 +20,31 @@ export const sitePopupType = {
         initialValue: true,
       }),
       defineField({
+        name: 'decoration',
+        title: 'Show animated decoration',
+        description:
+          'Turn this on to show a small animation at the top of the popup: an emoji flying across and other emoji falling. Turn it off when the occasion is over.',
+        type: 'boolean',
+        initialValue: false,
+      }),
+      defineField({
+        name: 'flyingEmoji',
+        title: 'Flying emoji',
+        description:
+          'Flies across the top of the popup. For example 🎅🛷 (Christmas), 🎆 (New Year), 🎓 (graduation), 🚀 (launch). One to three emoji works best.',
+        type: 'string',
+        initialValue: '🎅🛷',
+        validation: (rule) => rule.max(12),
+      }),
+      defineField({
+        name: 'fallingEmoji',
+        title: 'Falling emoji',
+        description: 'Falls over the popup like snow. For example ❄ (snow), 🎉 (confetti), ⭐ (stars). Leave empty for none.',
+        type: 'string',
+        initialValue: '❄',
+        validation: (rule) => rule.max(4),
+      }),
+      defineField({
         name: 'badge',
         title: 'Badge text',
         description: 'Small label at the top of the popup, e.g. "Registration Open".',

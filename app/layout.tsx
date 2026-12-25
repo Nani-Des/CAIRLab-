@@ -38,12 +38,15 @@ async function getSitePopup() {
     // Cached for an hour (every page render used to ask Sanity — ~44k
     // requests a week); publishing clears it via the revalidate webhook.
     const doc = await client.fetch(
-      `*[_type == "sitePopup"][0]{ enabled, badge, title, tagline, linkText, linkHref }`,
+      `*[_type == "sitePopup"][0]{ enabled, decoration, flyingEmoji, fallingEmoji, badge, title, tagline, linkText, linkHref }`,
       {},
       { next: { revalidate: 3600, tags: ['sanity'] } }
     );
     if (doc?.title && doc.enabled !== false) {
       return {
+        decoration: doc.decoration === true,
+        flyingEmoji: ((doc.flyingEmoji as string) || '').slice(0, 12),
+        fallingEmoji: ((doc.fallingEmoji as string) || '').slice(0, 4),
         badge: (doc.badge as string) || '',
         title: doc.title as string,
         tagline: (doc.tagline as string) || '',
