@@ -10,12 +10,16 @@ import { writeClient } from '@/sanity/lib/writeClient';
 import { emailButton, escapeHtml, sendMail } from '@/lib/mailer';
 import { SITE_URL } from '@/lib/seo';
 import { PROGRAMME_NAME, PROGRAMME_PATH } from '@/lib/aiForProfessionals';
+import { rateLimited, WINDOWS } from '@/lib/requestGuard';
 
 export const runtime = 'nodejs';
 
 type Registration = { _id: string; _rev: string; status: string; fullName: string; email: string };
 
 export async function POST(request: Request) {
+  const limited = rateLimited(request, 'aipro-decide', 20, WINDOWS.tenMinutes);
+  if (limited) return limited;
+
   let body: { token?: string; action?: string };
   try {
     body = await request.json();

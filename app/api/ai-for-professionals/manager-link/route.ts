@@ -12,10 +12,15 @@ import { emailButton, escapeHtml, mailerConfigured, sendMail } from '@/lib/maile
 import { EMAIL_PATTERN, PROGRAMME_CONTACT, PROGRAMME_NAME, PROGRAMME_PATH } from '@/lib/aiForProfessionals';
 import { getAiProSettings } from '@/lib/aiProSettings';
 import { SITE_URL } from '@/lib/seo';
+import { rateLimited, WINDOWS } from '@/lib/requestGuard';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
+  // Each call sends an email, so keep it low.
+  const limited = rateLimited(request, 'aipro-manager-link', 5, WINDOWS.tenMinutes);
+  if (limited) return limited;
+
   if (!process.env.SANITY_API_TOKEN || !mailerConfigured()) {
     return NextResponse.json({ error: 'This service is not available yet. Please try again later.' }, { status: 500 });
   }

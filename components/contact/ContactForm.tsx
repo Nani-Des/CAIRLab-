@@ -6,6 +6,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import HoneypotField from '@/components/forms/HoneypotField';
 
 type Status = 'idle' | 'sending' | 'success' | 'error';
 
@@ -25,6 +26,7 @@ export default function ContactForm() {
       email: String(data.get('email') || ''),
       subject: String(data.get('subject') || ''),
       message: String(data.get('message') || ''),
+      website: String(data.get('website') || ''),
     };
 
     try {
@@ -64,6 +66,7 @@ export default function ContactForm() {
 
   return (
     <form className="cl-form" onSubmit={handleSubmit}>
+      <HoneypotField id="contact-website" />
       <div className="cl-form-row">
         <div>
           <label htmlFor="name">Full Name</label>

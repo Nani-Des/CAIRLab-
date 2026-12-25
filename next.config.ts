@@ -1,5 +1,23 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV !== 'production';
+
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  // 'unsafe-eval' is only for the dev server's hot reloading.
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://www.clarity.ms https://scripts.clarity.ms`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+  "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
+  "connect-src 'self' https://*.clarity.ms https://*.api.sanity.io https://*.apicdn.sanity.io",
+  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
 const nextConfig: NextConfig = {
   /* config options here */
   // Lets the dev server accept requests from a phone on the same network
@@ -36,6 +54,17 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
+      },
+      // Content-Security-Policy for the public site — everything except
+      // /studio, which needs its own inline scripts and loads from many
+      // Sanity hosts. Inline scripts/styles stay allowed because Next.js
+      // writes some inline (a nonce-based policy would be stricter but
+      // forces every page to render dynamically); the rest is locked to the
+      // few outside services the site really uses: Google Fonts, Font
+      // Awesome (cdnjs) and Microsoft Clarity.
+      {
+        source: '/((?!studio).*)',
+        headers: [{ key: 'Content-Security-Policy', value: contentSecurityPolicy }],
       },
     ];
   },

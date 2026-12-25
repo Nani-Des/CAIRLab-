@@ -14,12 +14,16 @@ import { getManagedPartner } from '@/lib/aiProPartners';
 import { emailButton, escapeHtml, mailerConfigured, sendMail } from '@/lib/mailer';
 import { EMAIL_PATTERN, HUBS, PROGRAMME_NAME, PROGRAMME_PATH, TRACKS, nominationTrackLabel } from '@/lib/aiForProfessionals';
 import { SITE_URL } from '@/lib/seo';
+import { rateLimited, WINDOWS } from '@/lib/requestGuard';
 
 export const runtime = 'nodejs';
 
 type Body = Record<string, unknown>;
 
 export async function POST(request: Request) {
+  const limited = rateLimited(request, 'aipro-nominees', 30, WINDOWS.tenMinutes);
+  if (limited) return limited;
+
   if (!process.env.SANITY_API_TOKEN) {
     return NextResponse.json({ error: 'This service is not available yet.' }, { status: 500 });
   }

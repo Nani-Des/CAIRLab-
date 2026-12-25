@@ -8,14 +8,21 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { writeClient } from '@/sanity/lib/writeClient';
+import { rateLimited, WINDOWS } from '@/lib/requestGuard';
 
 export async function POST(request: Request) {
-  let body: { email?: string };
+  const limited = rateLimited(request, 'newsletter', 5, WINDOWS.tenMinutes);
+  if (limited) return limited;
+
+  let body: { email?: string; website?: string };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
   }
+
+  // Honeypot: a field hidden from people that only bots fill in. Pretend it worked.
+  if (body.website) return NextResponse.json({ ok: true });
 
   const email = (body.email || '').trim();
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

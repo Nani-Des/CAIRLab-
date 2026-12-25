@@ -15,10 +15,16 @@ import { EMAIL_PATTERN, EMPLOYEES_SURVEY_URL, PROGRAMME_NAME, PROGRAMME_PATH } f
 // repeatedly can't be used to flood someone's inbox.
 const NEXT_STEPS_EMAIL_COOLDOWN_MS = 60 * 60 * 1000;
 import { getAiProSettings } from '@/lib/aiProSettings';
+import { rateLimited, WINDOWS } from '@/lib/requestGuard';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
+  // This tells people whether an email is on a partner's nominee list, so
+  // limit guessing.
+  const limited = rateLimited(request, 'aipro-verify', 15, WINDOWS.tenMinutes);
+  if (limited) return limited;
+
   if (!process.env.SANITY_API_TOKEN) {
     return NextResponse.json({ error: 'Registration is not open yet. Please try again later.' }, { status: 500 });
   }

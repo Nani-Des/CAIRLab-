@@ -7,8 +7,12 @@
 
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { rateLimited, WINDOWS } from '@/lib/requestGuard';
 
 export async function POST(request: Request) {
+  const limited = rateLimited(request, 'contact', 5, WINDOWS.tenMinutes);
+  if (limited) return limited;
+
   const apiKey = process.env.RESEND_API_KEY;
   const toEmail = process.env.CONTACT_TO_EMAIL;
 
@@ -20,12 +24,15 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { name?: string; email?: string; subject?: string; message?: string };
+  let body: { name?: string; email?: string; subject?: string; message?: string; website?: string };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
   }
+
+  // Honeypot: a field hidden from people that only bots fill in. Pretend it worked.
+  if (body.website) return NextResponse.json({ ok: true });
 
   const { name, email, subject, message } = body;
 

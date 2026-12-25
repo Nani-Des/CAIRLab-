@@ -32,6 +32,7 @@ import {
   TRACKS,
 } from '@/lib/aiForProfessionals';
 import { SITE_URL } from '@/lib/seo';
+import { rateLimited, WINDOWS } from '@/lib/requestGuard';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -44,6 +45,10 @@ const isTrack = (value: string) => (TRACKS as readonly string[]).includes(value)
 const pick = (value: string, allowed: readonly string[]) => (allowed.includes(value) ? value : '');
 
 export async function POST(request: Request) {
+  // Generous (campuses share one connection), but stops scripted floods.
+  const limited = rateLimited(request, 'aipro-register', 20, WINDOWS.hour);
+  if (limited) return limited;
+
   if (!process.env.SANITY_API_TOKEN || !mailerConfigured()) {
     console.error('AI for Professionals: missing SANITY_API_TOKEN, GMAIL_USER or GMAIL_APP_PASSWORD');
     return NextResponse.json({ error: 'Registration is not open yet. Please try again later.' }, { status: 500 });

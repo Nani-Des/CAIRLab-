@@ -6,6 +6,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import HoneypotField from '@/components/forms/HoneypotField';
 
 type Status = 'idle' | 'sending' | 'success' | 'error';
 
@@ -19,11 +20,13 @@ export default function NewsletterSignup() {
     setStatus('sending');
     setErrorMessage('');
 
+    const website = String(new FormData(e.currentTarget).get('website') || '');
+
     try {
       const res = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, website }),
       });
       const result = await res.json();
 
@@ -51,6 +54,7 @@ export default function NewsletterSignup() {
 
   return (
     <form className="cl-newsletter-form" onSubmit={handleSubmit}>
+      <HoneypotField id="newsletter-website" />
       <div className="cl-newsletter-row">
         <input
           type="email"

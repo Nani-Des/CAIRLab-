@@ -6,6 +6,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import HoneypotField from '@/components/forms/HoneypotField';
 
 type Status = 'idle' | 'sending' | 'success' | 'error';
 
@@ -90,6 +91,7 @@ export default function ScholarshipForm() {
 
   return (
     <form className="cl-form" onSubmit={handleSubmit}>
+      <HoneypotField id="scholarship-website" />
       <div className="cl-form-section">
         <h3 className="cl-form-section-title">Personal Information</h3>
         <div className="cl-form-row">

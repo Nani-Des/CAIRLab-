@@ -5,6 +5,7 @@
 
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { rateLimited, WINDOWS } from '@/lib/requestGuard';
 
 export const runtime = 'nodejs';
 
@@ -28,6 +29,9 @@ const REQUIRED_FILES = ['personalStatement', 'transcripts', 'certificates', 'rec
 const OPTIONAL_FILES = ['publicationsUpload'];
 
 export async function POST(request: Request) {
+  const limited = rateLimited(request, 'scholarship', 3, WINDOWS.hour);
+  if (limited) return limited;
+
   const apiKey = process.env.RESEND_API_KEY;
   const toEmail = process.env.CONTACT_TO_EMAIL;
 
@@ -45,6 +49,9 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: 'Invalid submission.' }, { status: 400 });
   }
+
+  // Honeypot: a field hidden from people that only bots fill in. Pretend it worked.
+  if (String(form.get('website') || '').trim()) return NextResponse.json({ ok: true });
 
   for (const field of REQUIRED_FIELDS) {
     const value = form.get(field);
