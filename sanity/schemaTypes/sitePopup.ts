@@ -28,6 +28,22 @@ export const sitePopupType = {
         options: { hotspot: true },
       }),
       defineField({
+        name: 'overlay',
+        title: 'Overlay strength',
+        description:
+          'A soft wash over the picture that keeps the words readable. Light shows the picture most, Strong makes the words easiest to read.',
+        type: 'string',
+        options: {
+          list: [
+            { title: 'Light (picture shows most)', value: 'light' },
+            { title: 'Medium', value: 'medium' },
+            { title: 'Strong (words easiest to read)', value: 'strong' },
+          ],
+          layout: 'radio',
+        },
+        initialValue: 'medium',
+      }),
+      defineField({
         name: 'lightText',
         title: 'Use white text on the background image',
         description: 'Turn this on if the picture is dark, so the words stay readable. Leave it off for light pictures.',

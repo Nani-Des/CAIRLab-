@@ -38,7 +38,7 @@ async function getSitePopup() {
     // Cached for an hour (every page render used to ask Sanity — ~44k
     // requests a week); publishing clears it via the revalidate webhook.
     const doc = await client.fetch(
-      `*[_type == "sitePopup"][0]{ enabled, "backgroundUrl": backgroundImage.asset->url, lightText, badge, title, tagline, linkText, linkHref }`,
+      `*[_type == "sitePopup"][0]{ enabled, "backgroundUrl": backgroundImage.asset->url, lightText, overlay, badge, title, tagline, linkText, linkHref }`,
       {},
       { next: { revalidate: 3600, tags: ['sanity'] } }
     );
@@ -48,6 +48,7 @@ async function getSitePopup() {
       return {
         backgroundUrl: bg,
         lightText: doc.lightText === true,
+        overlay: ['light', 'medium', 'strong'].includes(doc.overlay) ? (doc.overlay as string) : 'medium',
         badge: (doc.badge as string) || '',
         title: doc.title as string,
         tagline: (doc.tagline as string) || '',
