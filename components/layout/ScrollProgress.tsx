@@ -18,7 +18,10 @@ const RADIUS = 22;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const POPUP_DISMISS_KEY = 'cl-site-popup-dismissed';
 
-export type SitePopupData = { badge: string; title: string; tagline: string; linkText: string; linkHref: string } | null;
+export type SitePopupData = { backgroundUrl?: string; lightText?: boolean; badge: string; title: string; tagline: string; linkText: string; linkHref: string } | null;
+
+// Text colours for when the popup has a dark background picture (the "white text" switch in Studio).
+const LIGHT_TEXT_CSS = `.cl-popup-light strong,.cl-popup-light p,.cl-popup-light .cl-hackathon-popup-link,.cl-popup-light .cl-hackathon-popup-badge,.cl-popup-light .cl-hackathon-popup-close{color:#fff}`;
 
 export default function ScrollProgress({ sitePopup }: { sitePopup: SitePopupData }) {
   const [progress, setProgress] = useState(0);
@@ -85,7 +88,21 @@ export default function ScrollProgress({ sitePopup }: { sitePopup: SitePopupData
   return (
     <div className="cl-scroll-progress-wrap">
       {popupOpen && sitePopup && (
-        <div className="cl-hackathon-popup" role="dialog" aria-label="Announcement">
+        <div
+          className={`cl-hackathon-popup${sitePopup.backgroundUrl && sitePopup.lightText ? ' cl-popup-light' : ''}`}
+          role="dialog"
+          aria-label="Announcement"
+          style={
+            sitePopup.backgroundUrl
+              ? {
+                  backgroundImage: `linear-gradient(${sitePopup.lightText ? 'rgba(15,23,42,0.55), rgba(15,23,42,0.55)' : 'rgba(255,255,255,0.78), rgba(255,255,255,0.78)'}), url("${sitePopup.backgroundUrl}")`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                }
+              : undefined
+          }
+        >
+          {sitePopup.backgroundUrl && sitePopup.lightText && <style>{LIGHT_TEXT_CSS}</style>}
           <button type="button" className="cl-hackathon-popup-close" aria-label="Dismiss" onClick={dismissPopup}>
             ✕
           </button>

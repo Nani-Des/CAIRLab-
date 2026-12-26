@@ -20,6 +20,21 @@ export const sitePopupType = {
         initialValue: true,
       }),
       defineField({
+        name: 'backgroundImage',
+        title: 'Background image (optional)',
+        description:
+          'A picture shown behind the popup text. The popup is small (about 260 px wide), so a simple wide picture under 300 KB works best. Leave empty for the plain white popup.',
+        type: 'image',
+        options: { hotspot: true },
+      }),
+      defineField({
+        name: 'lightText',
+        title: 'Use white text on the background image',
+        description: 'Turn this on if the picture is dark, so the words stay readable. Leave it off for light pictures.',
+        type: 'boolean',
+        initialValue: false,
+      }),
+      defineField({
         name: 'badge',
         title: 'Badge text',
         description: 'Small label at the top of the popup, e.g. "Registration Open".',
