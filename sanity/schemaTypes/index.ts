@@ -5,6 +5,7 @@
 import { projectType } from './project';
 import { newsPostType } from './newsPost';
 import { hackathonType } from './hackathon';
+import { initiativeType } from './initiative';
 import { eventType } from './event';
 import { newsletterSubscriberType } from './newsletterSubscriber';
 import { publicationType } from './publication';
@@ -23,6 +24,7 @@ export const schemaTypes = [
   projectType,
   newsPostType,
   hackathonType,
+  initiativeType,
   eventType,
   newsletterSubscriberType,
   publicationType,

@@ -58,13 +58,22 @@ const INITIATIVES = [
 ];
 
 type InfoCard = { icon: string; label: string; value: string };
+// One entry on the page: either a new "Initiative" document, or the older
+// "Hackathon" document, which is read the same way so nothing breaks while
+// content is moved across. `state` is the single source of truth for the
+// badge and the button.
+type InitiativeState = 'open' | 'upcoming' | 'closed' | 'completed';
 type Hackathon = {
+  id: string;
+  date: string;
+  state: InitiativeState;
   title: string;
   status: string;
   poweredBy: string;
   description: string;
   heroImage: string;
   registerLink: string;
+  registerText: string;
   registrationOpen: boolean;
   infoCards: InfoCard[];
   challengeParagraphs: string[];
@@ -76,6 +85,9 @@ type Hackathon = {
 };
 
 const FALLBACK: Hackathon = {
+  id: 'hackathon',
+  date: '2026-09-28',
+  state: 'open',
   title: 'SecureAI Hackathon 2026',
   status: 'Registration Open',
   poweredBy: 'Powered by CAIRLab, KNUST',
@@ -83,6 +95,7 @@ const FALLBACK: Hackathon = {
     'Build practical, user-friendly solutions that help people identify and mitigate privacy and security risks when interacting with AI tools.',
   heroImage: '/images/hackathon-hero.jpg',
   registerLink: '/contact',
+  registerText: 'Register Now',
   registrationOpen: true,
   infoCards: [
     { icon: 'fa-calendar-days', label: 'Event Dates', value: '28th – 30th September 2026' },
@@ -106,40 +119,81 @@ const FALLBACK: Hackathon = {
   partners: ['CAIRLab, KNUST', 'ONR Global', 'IBM CAS'],
 };
 
-async function getHackathon(): Promise<Hackathon> {
+// Maps a Sanity document (new "initiative" or older "hackathon") to one entry.
+// For hackathons the stage comes from the old "Registration open" switch; for
+// initiatives from the single "Status" choice.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function toEntry(doc: any, kind: 'hackathon' | 'initiative'): Hackathon {
+  const state: InitiativeState =
+    kind === 'initiative'
+      ? (['open', 'upcoming', 'closed', 'completed'].includes(doc.status) ? doc.status : 'open')
+      : doc.registrationOpen !== false // older hackathon documents lack the switch: treat as open
+        ? 'open'
+        : 'closed';
+  return {
+    id: kind === 'hackathon' ? 'hackathon' : doc.slug || `initiative-${doc._id}`,
+    date: doc.date || '',
+    state,
+    title: doc.title || FALLBACK.title,
+    status: (kind === 'hackathon' ? doc.status : doc.badge) || 'Registration Open',
+    poweredBy: doc.poweredBy || (kind === 'hackathon' ? FALLBACK.poweredBy : ''),
+    description: doc.description || (kind === 'hackathon' ? FALLBACK.description : ''),
+    heroImage: doc.heroImage ? urlFor(doc.heroImage).width(1600).url() : kind === 'hackathon' ? FALLBACK.heroImage : '/images/hackathon-hero.jpg',
+    registerLink: (kind === 'hackathon' ? doc.registerLink : doc.buttonLink) || '/contact',
+    registerText: (kind === 'hackathon' ? '' : doc.buttonText) || 'Register Now',
+    registrationOpen: state === 'open',
+    infoCards: (doc.infoCards ?? []).length > 0
+      ? doc.infoCards.map((c: InfoCard) => ({ ...c, icon: `fa-${c.icon}` }))
+      : kind === 'hackathon' ? FALLBACK.infoCards : [],
+    challengeParagraphs: doc.challengeParagraphs?.length ? doc.challengeParagraphs : kind === 'hackathon' ? FALLBACK.challengeParagraphs : [],
+    tagline: doc.tagline || (kind === 'hackathon' ? FALLBACK.tagline : ''),
+    whoShouldJoin: doc.whoShouldJoin?.length ? doc.whoShouldJoin : kind === 'hackathon' ? FALLBACK.whoShouldJoin : [],
+    joinTagline: doc.joinTagline || (kind === 'hackathon' ? FALLBACK.joinTagline : ''),
+    partnersText: doc.partnersText || (kind === 'hackathon' ? FALLBACK.partnersText : ''),
+    partners: doc.partners?.length ? doc.partners : kind === 'hackathon' ? FALLBACK.partners : [],
+  };
+}
+
+// Every initiative on the page, newest-and-active first. Reads the new
+// "initiative" documents plus the older newest "hackathon" document.
+async function getInitiatives(): Promise<Hackathon[]> {
   try {
-    const doc = await client.fetch(
-      `*[_type == "hackathon"] | order(date desc)[0]{
-        title, status, poweredBy, description, heroImage, registerLink, registrationOpen,
-        infoCards, challengeParagraphs, tagline, whoShouldJoin, joinTagline,
-        partnersText, partners
-      }`
-    );
-    if (doc) {
-      return {
-        title: doc.title || FALLBACK.title,
-        status: doc.status || FALLBACK.status,
-        poweredBy: doc.poweredBy || FALLBACK.poweredBy,
-        description: doc.description || FALLBACK.description,
-        heroImage: doc.heroImage ? urlFor(doc.heroImage).width(1600).url() : FALLBACK.heroImage,
-        registerLink: doc.registerLink || FALLBACK.registerLink,
-        // Older hackathon documents don't have this field yet — treat as open.
-        registrationOpen: doc.registrationOpen !== false,
-        infoCards: (doc.infoCards ?? []).length > 0
-          ? doc.infoCards.map((c: InfoCard) => ({ ...c, icon: `fa-${c.icon}` }))
-          : FALLBACK.infoCards,
-        challengeParagraphs: doc.challengeParagraphs?.length ? doc.challengeParagraphs : FALLBACK.challengeParagraphs,
-        tagline: doc.tagline || FALLBACK.tagline,
-        whoShouldJoin: doc.whoShouldJoin?.length ? doc.whoShouldJoin : FALLBACK.whoShouldJoin,
-        joinTagline: doc.joinTagline || FALLBACK.joinTagline,
-        partnersText: doc.partnersText || FALLBACK.partnersText,
-        partners: doc.partners?.length ? doc.partners : FALLBACK.partners,
-      };
+    const [hackathon, initiatives] = await Promise.all([
+      client.fetch(
+        `*[_type == "hackathon"] | order(date desc)[0]{
+          date, title, status, poweredBy, description, heroImage, registerLink, registrationOpen,
+          infoCards, challengeParagraphs, tagline, whoShouldJoin, joinTagline,
+          partnersText, partners
+        }`
+      ),
+      client.fetch(
+        `*[_type == "initiative"] | order(date desc){
+          _id, "slug": slug.current, date, title, status, badge, poweredBy, description, heroImage,
+          buttonText, buttonLink, infoCards, challengeParagraphs, tagline, whoShouldJoin, joinTagline,
+          partnersText, partners
+        }`
+      ),
+    ]);
+    const entries = [
+      ...(hackathon ? [toEntry(hackathon, 'hackathon')] : []),
+      ...(initiatives ?? []).map((d: unknown) => toEntry(d, 'initiative')),
+    ];
+    if (entries.length > 0) {
+      const active = (e: Hackathon) => (e.state === 'open' || e.state === 'upcoming' ? 0 : 1);
+      return entries.sort((a, b) => active(a) - active(b) || b.date.localeCompare(a.date));
     }
   } catch (err) {
-    console.error('Failed to fetch hackathon from Sanity, using fallback content:', err);
+    console.error('Failed to fetch initiatives from Sanity, using fallback content:', err);
   }
-  return FALLBACK;
+  return [FALLBACK];
+}
+
+// The badge text shown above a title, for every stage.
+function badgeText(e: Hackathon): string {
+  if (e.state === 'open') return e.status;
+  if (e.state === 'upcoming') return 'Opening Soon';
+  if (e.state === 'completed') return 'Completed';
+  return 'Registration Closed';
 }
 
 const TITLE = 'Initiatives — CAIRLab';
@@ -147,8 +201,8 @@ const DESCRIPTION =
   'CAIRLab programmes with partners, including the KNUST–GIZ AI for Professionals programme and the SecureAI Hackathon.';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const hackathon = await getHackathon();
-  const image = hackathon.heroImage || DEFAULT_OG_IMAGE;
+  const [featured] = await getInitiatives();
+  const image = featured?.heroImage || DEFAULT_OG_IMAGE;
   return {
     title: TITLE,
     description: DESCRIPTION,
@@ -158,7 +212,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function InitiativesPage() {
-  const [hackathon, aiPro] = await Promise.all([getHackathon(), getAiProSettings()]);
+  const [entries, aiPro] = await Promise.all([getInitiatives(), getAiProSettings()]);
+  // The newest open or upcoming initiative (else the newest overall) is shown
+  // in full below; any others appear as summary cards.
+  const [hackathon, ...others] = entries;
 
   return (
     <>
@@ -212,21 +269,80 @@ export default async function InitiativesPage() {
         </div>
       </section>
 
+      {others.length > 0 && (
+        <section className="cl-section cl-section-mist" id="more-initiatives">
+          <div className="cl-wrap">
+            <div className="cl-section-head">
+              <h2>More Initiatives</h2>
+            </div>
+            {others.map((item) => (
+              <article className="cl-initiative" key={item.id} id={item.id}>
+                {item.poweredBy && <span className="cl-initiative-kicker">{item.poweredBy}</span>}
+                <h3>{item.title}</h3>
+                {item.description && <p className="cl-initiative-desc">{item.description}</p>}
+                <div className="cl-initiative-register">
+                  {item.state === 'open' ? (
+                    <a
+                      href={item.registerLink}
+                      className="cl-btn-blue"
+                      {...(item.registerLink.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    >
+                      {item.registerText} →
+                    </a>
+                  ) : (
+                    <span className="cl-registration-closed">
+                      <i className="fa-solid fa-lock" aria-hidden="true"></i> {badgeText(item)}
+                    </span>
+                  )}
+                </div>
+                {(item.infoCards.length > 0 || item.challengeParagraphs.length > 0 || item.whoShouldJoin.length > 0) && (
+                  <details className="cl-initiative-track">
+                    <summary>
+                      <i className="fa-solid fa-circle-info" aria-hidden="true"></i>
+                      <span>Details</span>
+                      <i className="fa-solid fa-chevron-down cl-initiative-track-caret" aria-hidden="true"></i>
+                    </summary>
+                    {item.infoCards.map((c) => (
+                      <p key={c.label}>
+                        <strong>{c.label}:</strong> {c.value}
+                      </p>
+                    ))}
+                    {item.challengeParagraphs.map((para) => (
+                      <p key={para}>{para}</p>
+                    ))}
+                    {item.whoShouldJoin.length > 0 && (
+                      <p>
+                        <strong>Who should join:</strong> {item.whoShouldJoin.join(', ')}
+                      </p>
+                    )}
+                    {item.partners.length > 0 && (
+                      <p>
+                        <strong>Partners:</strong> {item.partners.join(', ')}
+                      </p>
+                    )}
+                  </details>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section
-        id="hackathon"
+        id={hackathon.id}
         className="cl-page-hero cl-page-hero--image cl-initiatives-hackathon"
         style={{ '--hero-image': `url(${hackathon.heroImage})` } as React.CSSProperties}
       >
         <div className="cl-wrap">
-          <div className={`cl-hackathon-status${hackathon.registrationOpen ? '' : ' closed'}`}>
+          <div className={`cl-hackathon-status${hackathon.state === 'open' || hackathon.state === 'upcoming' ? '' : ' closed'}`}>
             <span className="cl-status-dot" />
-            {hackathon.registrationOpen ? hackathon.status : 'Registration Closed'}
+            {badgeText(hackathon)}
           </div>
           <p className="cl-hackathon-powered">{hackathon.poweredBy}</p>
           <h2>{hackathon.title}</h2>
           <p>{hackathon.description}</p>
           <div className="cl-hero-ctas" style={{ marginTop: '28px' }}>
-            {hackathon.registrationOpen ? (
+            {hackathon.state === 'open' ? (
               <a
                 href={hackathon.registerLink}
                 className="cl-btn-blue"
@@ -234,11 +350,11 @@ export default async function InitiativesPage() {
                   ? { target: '_blank', rel: 'noopener noreferrer' }
                   : {})}
               >
-                Register Now →
+                {hackathon.registerText} →
               </a>
             ) : (
               <span className="cl-registration-closed cl-registration-closed--dark">
-                <i className="fa-solid fa-lock" aria-hidden="true"></i> Registration Closed
+                <i className="fa-solid fa-lock" aria-hidden="true"></i> {badgeText(hackathon)}
               </span>
             )}
           </div>
