@@ -18,22 +18,7 @@ const RADIUS = 22;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const POPUP_DISMISS_KEY = 'cl-site-popup-dismissed';
 
-export type SitePopupData = { decoration?: boolean; flyingEmoji?: string; fallingEmoji?: string; badge: string; title: string; tagline: string; linkText: string; linkHref: string } | null;
-
-// Optional animated decoration for the popup (the "Show animated decoration"
-// switch and emoji fields in Studio > Site Popup): one emoji flies across the
-// top and others fall over the popup. Kept self-contained here so it can be
-// removed without touching other styles.
-const DECO_CSS = `
-.cl-deco-sky{position:relative;height:30px;margin:-4px 0 8px;overflow:hidden;border-radius:8px;background:linear-gradient(#eaf3ff,#f7fbff)}
-.cl-deco-sleigh{position:absolute;top:2px;left:0;font-size:22px;white-space:nowrap;animation:cl-deco-fly 6s linear infinite}
-@keyframes cl-deco-fly{0%{transform:translateX(-60px)}100%{transform:translateX(250px)}}
-.cl-deco-snow{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:12px}
-.cl-deco-snow span{position:absolute;top:-14px;color:#9cc4ee;font-size:12px;animation:cl-deco-fall 5s linear infinite}
-@keyframes cl-deco-fall{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:.9}100%{transform:translateY(260px) rotate(180deg);opacity:0}}
-@media (prefers-reduced-motion:reduce){.cl-deco-sleigh,.cl-deco-snow span{animation:none}.cl-deco-sleigh{left:40%}.cl-deco-snow{display:none}}
-`;
-const FALLERS = [8, 24, 40, 56, 72, 88].map((left, i) => ({ left, delay: i * 0.8, size: 10 + (i % 3) * 3 }));
+export type SitePopupData = { badge: string; title: string; tagline: string; linkText: string; linkHref: string } | null;
 
 export default function ScrollProgress({ sitePopup }: { sitePopup: SitePopupData }) {
   const [progress, setProgress] = useState(0);
@@ -104,23 +89,6 @@ export default function ScrollProgress({ sitePopup }: { sitePopup: SitePopupData
           <button type="button" className="cl-hackathon-popup-close" aria-label="Dismiss" onClick={dismissPopup}>
             ✕
           </button>
-          {sitePopup.decoration && (
-            <>
-              <style>{DECO_CSS}</style>
-              <div className="cl-deco-sky" aria-hidden="true">
-                {sitePopup.flyingEmoji && <span className="cl-deco-sleigh">{sitePopup.flyingEmoji}</span>}
-              </div>
-              {sitePopup.fallingEmoji && (
-                <div className="cl-deco-snow" aria-hidden="true">
-                  {FALLERS.map((f) => (
-                    <span key={f.left} style={{ left: `${f.left}%`, animationDelay: `${f.delay}s`, fontSize: f.size }}>
-                      {sitePopup.fallingEmoji}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
           {sitePopup.badge && (
             <span className="cl-hackathon-popup-badge">
               <span className="cl-status-dot" /> {sitePopup.badge}
